@@ -72,6 +72,7 @@ Two more browser checks need the server started with `CRAZY_DEBUG=1` (a test-onl
 lets the script set up hands; leave it off in production):
 
 - `node scripts/popups.mjs` — screenshots every popup (CRAZY!, LAST!, penalties, win…)
+- `node scripts/restart.mjs` — checks the restart vote (No, everyone agrees, timeout)
 - `node scripts/features.mjs` — checks the suit bar, swipe-to-drop, combos, sorting, two-row hand,
   last plays, the CRAZY! label and removing a player
 

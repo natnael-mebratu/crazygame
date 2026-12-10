@@ -7,6 +7,7 @@ import { CardBack, SUIT_NAME, SYM, isRed, label, sortHand, tilt, type SortMode }
 import { DiscardPile } from './DiscardPile';
 import { FlyLayer, type Flight } from './FlyLayer';
 import { Hand } from './Hand';
+import { RestartVote } from './RestartVote';
 import { Avatar, Seat } from './Seat';
 
 interface Stamp {
@@ -383,8 +384,20 @@ export function Table({ room, view, batch, onLeave }: Props) {
         <span className="wordmark">CRAZY</span>
         <div className="topbar-mid">
           <span className="chip outline">Room {room.code}</span>
-          <span className="muted small">{players.length} players</span>
         </div>
+        <div className="topbar-right">
+        {view.status === 'playing' && !room.restartVote && (
+          <button
+            className="link-btn"
+            onClick={async () => {
+              if (confirm('Ask everyone to restart with a fresh deal? Everyone has to agree.')) {
+                await act(send('room:restart'));
+              }
+            }}
+          >
+            Restart
+          </button>
+        )}
         <button
           className="link-btn"
           onClick={() => {
@@ -393,7 +406,10 @@ export function Table({ room, view, batch, onLeave }: Props) {
         >
           Leave
         </button>
+        </div>
       </header>
+
+      <RestartVote room={room} nameOf={nameOf} />
 
       <section className="table-area" onClick={clearSel}>
         <div className="felt">

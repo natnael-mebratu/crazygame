@@ -15,6 +15,8 @@ export interface RoomState {
   players: LobbyPlayer[];
   youId: string;
   hostId: string;
+  /** A restart someone asked for: everyone still in the game must agree. */
+  restartVote: { by: string; yes: string[]; needed: string[]; endsInMs: number } | null;
 }
 
 /** The engine's view, with the Crazy window as time remaining (no clock skew). */
@@ -39,6 +41,10 @@ export interface ClientToServerEvents {
   'room:leave': (ack: Ack) => void;
   /** Host only. Starts the first game, or a rematch. */
   'room:start': (ack: Ack) => void;
+  /** Ask everyone to restart the game (fresh deal). */
+  'room:restart': (ack: Ack) => void;
+  /** Answer a restart request. One "no" cancels it. */
+  'room:restartVote': (a: { agree: boolean }, ack: Ack) => void;
   /** Host only. Lobby: anyone. During a game: only players who are away. */
   'room:remove': (a: { playerId: string }, ack: Ack) => void;
   'game:play': (a: { cardIds: string[]; suit?: Suit }, ack: Ack) => void;
@@ -51,6 +57,8 @@ export interface ClientToServerEvents {
 export interface ServerToClientEvents {
   'room:state': (s: RoomState) => void;
   'game:update': (u: { view: ClientView | null; events: GameEvent[] }) => void;
+  /** A short message for everyone (e.g. "Restart cancelled — Abel said no"). */
+  'room:notice': (n: { text: string }) => void;
   /** You were removed from the room by the host. */
   'room:removed': () => void;
 }

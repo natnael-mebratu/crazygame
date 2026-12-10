@@ -17,6 +17,13 @@ export function App() {
   const [online, setOnline] = useState(socket.connected);
   const [resuming, setResuming] = useState(() => !!loadSession());
   const [notice, setNotice] = useState('');
+  /** Messages for the whole room (restart agreed / cancelled…). */
+  const [toast, setToast] = useState<{ id: number; text: string } | null>(null);
+  useEffect(() => {
+    if (!toast) return;
+    const t = setTimeout(() => setToast(null), 2600);
+    return () => clearTimeout(t);
+  }, [toast?.id]);
 
   useEffect(() => {
     const onConnect = async () => {
@@ -50,7 +57,10 @@ export function App() {
       setNotice('The host removed you from the room.');
     };
 
+    const onNotice = ({ text }: { text: string }) => setToast({ id: Date.now(), text });
+
     socket.on('connect', onConnect);
+    socket.on('room:notice', onNotice);
     socket.on('room:removed', onRemoved);
     socket.on('disconnect', onDisconnect);
     socket.on('room:state', onRoom);
@@ -58,6 +68,7 @@ export function App() {
     if (socket.connected) onConnect();
     return () => {
       socket.off('connect', onConnect);
+      socket.off('room:notice', onNotice);
       socket.off('room:removed', onRemoved);
       socket.off('disconnect', onDisconnect);
       socket.off('room:state', onRoom);
@@ -81,6 +92,11 @@ export function App() {
     <>
       {screen}
       {!online && !resuming && <div className="offline">Reconnecting…</div>}
+      {toast && (
+        <div key={toast.id} className="toast room-toast" role="status">
+          {toast.text}
+        </div>
+      )}
     </>
   );
 }

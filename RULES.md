@@ -87,12 +87,28 @@ When someone is down to **1 card**, the **LAST!** button lights up on every phon
 - **Anyone else hits it first** → they take **+4**.
 - Hitting LAST! too early (you or the player you'd catch don't have exactly 1 card) → **you** take +4.
 
-## 7. Draw pile runs out
+## 7. Restarting a game
+
+Anyone can tap **Restart** during a game. Everyone still playing gets **Agree / No**:
+
+- **Everyone agrees** → fresh shuffle, fresh deal, a new random starter.
+- **Anyone says No**, or 30 seconds pass → the game carries on as it was.
+
+## 8. Draw pile runs out
 
 Keep the top played card, shuffle the rest, and they become the new draw pile.
 
-## 8. Winning
+## 9. Winning
 
 First to an **empty hand** wins — the others get **5 seconds** to call Crazy on that
 last card before the win counts.
 The last card can be anything.
+
+## Fairness
+
+Every deal is shuffled with secure randomness (the same kind used for passwords) and the
+starter is picked at random each time, with no memory of earlier games. The server deals, so no
+phone can influence the cards. Automated tests check this: thousands of random games never lose,
+duplicate or invent a card, every card is equally likely in every position, and each seat gets
+the same share of special cards.
+

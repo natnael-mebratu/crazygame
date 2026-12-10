@@ -36,6 +36,16 @@ export function shuffle<T>(items: T[], rng: () => number): T[] {
   return items;
 }
 
+/**
+ * Secure randomness (the same source used for passwords and keys), as a number in [0, 1).
+ * Uses 53 random bits, so every shuffle position is equally likely.
+ */
+export function secureRandom(): number {
+  const buf = new Uint32Array(2);
+  globalThis.crypto.getRandomValues(buf);
+  return (buf[0] * 2 ** 21 + (buf[1] >>> 11)) / 2 ** 53;
+}
+
 /** Small seeded RNG for reproducible games and tests. */
 export function mulberry32(seed: number): () => number {
   let a = seed >>> 0;

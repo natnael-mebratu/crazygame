@@ -35,6 +35,8 @@ const MAX_PLAYERS = 8;
 const AFK_MS = 15_000;
 /** Rooms with nobody connected are deleted after this. */
 const EMPTY_ROOM_MS = 15 * 60_000;
+/** How long a restart request stays open. */
+const RESTART_VOTE_MS = 30_000;
 
 const randomId = (bytes: number) => randomBytes(bytes).toString('hex');
 
@@ -57,6 +59,7 @@ class Room {
   status: RoomState['status'] = 'lobby';
   game: CrazyGame | null = null;
   emptySince: number | null = null;
+  private restartVote: { by: string; yes: Set<string>; endsAt: number; timer: NodeJS.Timeout } | null = null;
   private windowTimer?: NodeJS.Timeout;
   private afkTimer?: NodeJS.Timeout;
 
@@ -89,7 +92,9 @@ class Room {
     if (!m) return;
     m.socket = null;
     if (!this.members.some((x) => x.socket)) this.emptySince = Date.now();
-    this.sync([]);
+    // Someone dropping out may complete (or empty) a restart vote.
+    if (this.restartVote) this.checkVote();
+    else this.sync([]);
   }
 
   /** Host removes a player: anyone in the lobby, only away players during a game. */
@@ -132,9 +137,69 @@ class Room {
     // Players who dropped out of the lobby / last game don't get dealt in.
     this.members = this.members.filter((m) => m.socket);
     if (this.members.length < 2) throw new GameError('Need at least 2 players');
+    this.deal();
+  }
+
+  private deal() {
     this.game = new CrazyGame(this.members.map((m) => ({ id: m.id, name: m.name })));
     this.status = 'playing';
     this.after([]);
+  }
+
+  /** Players who get a say in a restart: still in the game and connected. */
+  private voters(): string[] {
+    const inGame = new Set(this.game?.state.players.map((p) => p.id) ?? []);
+    return this.members.filter((m) => m.socket && inGame.has(m.id)).map((m) => m.id);
+  }
+
+  proposeRestart(byId: string) {
+    if (this.status !== 'playing' || !this.game) throw new GameError('No game running');
+    if (!this.voters().includes(byId)) throw new GameError("You're not in this game");
+    if (this.restartVote) throw new GameError('A restart vote is already going');
+    const timer = setTimeout(() => this.endVote('Restart cancelled — not everyone answered'), RESTART_VOTE_MS);
+    this.restartVote = { by: byId, yes: new Set([byId]), endsAt: Date.now() + RESTART_VOTE_MS, timer };
+    this.checkVote();
+  }
+
+  voteRestart(id: string, agree: boolean) {
+    const v = this.restartVote;
+    if (!v) throw new GameError('No restart vote is going');
+    if (!this.voters().includes(id)) throw new GameError("You're not in this game");
+    if (!agree) {
+      const name = this.members.find((m) => m.id === id)?.name ?? 'Someone';
+      return this.endVote(id === v.by ? `${name} cancelled the restart` : `Restart cancelled — ${name} said no`);
+    }
+    v.yes.add(id);
+    this.checkVote();
+  }
+
+  /** Everyone agreed → fresh deal. Otherwise just show the new count. */
+  private checkVote() {
+    const v = this.restartVote;
+    if (!v) return;
+    if (this.status !== 'playing') return this.endVote('');
+    const needed = this.voters();
+    if (needed.length >= 2 && needed.every((id) => v.yes.has(id))) {
+      clearTimeout(v.timer);
+      this.restartVote = null;
+      this.members = this.members.filter((m) => m.socket);
+      this.notice('Everyone agreed — new deal!');
+      this.deal();
+      return;
+    }
+    this.sync([]);
+  }
+
+  private endVote(text: string) {
+    if (!this.restartVote) return;
+    clearTimeout(this.restartVote.timer);
+    this.restartVote = null;
+    if (text) this.notice(text);
+    this.sync([]);
+  }
+
+  private notice(text: string) {
+    for (const m of this.members) m.socket?.emit('room:notice', { text });
   }
 
   act(fn: (g: CrazyGame, now: number) => GameEvent[]) {
@@ -143,7 +208,13 @@ class Room {
   }
 
   private after(events: GameEvent[]) {
-    if (this.game?.state.status === 'finished') this.status = 'finished';
+    if (this.game?.state.status === 'finished') {
+      this.status = 'finished';
+      if (this.restartVote) {
+        clearTimeout(this.restartVote.timer);
+        this.restartVote = null;
+      }
+    }
     this.sync(events);
     this.schedule();
   }
@@ -197,6 +268,14 @@ class Room {
       status: this.status,
       youId,
       hostId: this.hostId,
+      restartVote: this.restartVote
+        ? {
+            by: this.restartVote.by,
+            yes: [...this.restartVote.yes],
+            needed: this.voters(),
+            endsInMs: Math.max(0, this.restartVote.endsAt - Date.now()),
+          }
+        : null,
       players: this.members.map((m) => ({
         id: m.id,
         name: m.name,
@@ -251,6 +330,7 @@ class Room {
   }
 
   dispose() {
+    if (this.restartVote) clearTimeout(this.restartVote.timer);
     clearTimeout(this.windowTimer);
     clearTimeout(this.afkTimer);
   }
@@ -355,6 +435,20 @@ export class RoomManager {
       handle(ack, () => {
         const { room, m } = ctx();
         room.leave(m);
+      }),
+    );
+
+    sock.on('room:restart', (ack) =>
+      handle(ack, () => {
+        const { room, m } = ctx();
+        room.proposeRestart(m.id);
+      }),
+    );
+
+    sock.on('room:restartVote', (a, ack) =>
+      handle(ack, () => {
+        const { room, m } = ctx();
+        room.voteRestart(m.id, a?.agree === true);
       }),
     );
 

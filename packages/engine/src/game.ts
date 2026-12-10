@@ -1,4 +1,4 @@
-import { createDeck, decksForPlayers, isAceOfSpades, isWild, MAX_PLAYERS, MIN_PLAYERS, shuffle } from './cards';
+import { createDeck, decksForPlayers, isAceOfSpades, isWild, MAX_PLAYERS, MIN_PLAYERS, secureRandom, shuffle } from './cards';
 import type {
   Card,
   DrawReason,
@@ -49,7 +49,7 @@ export class CrazyGame {
     if (new Set(players.map((p) => p.id)).size !== players.length) {
       throw new GameError('Player ids must be unique');
     }
-    this.rng = opts.rng ?? Math.random;
+    this.rng = opts.rng ?? secureRandom;
     const starter = opts.starterIndex ?? Math.floor(this.rng() * players.length);
     const deck = shuffle(createDeck(decksForPlayers(players.length)), this.rng);
     const dealt: PlayerState[] = players.map((p, i) => ({

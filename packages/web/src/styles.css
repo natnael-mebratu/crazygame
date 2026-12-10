@@ -434,3 +434,17 @@ button { font: inherit; color: inherit; touch-action: manipulation; }
   margin: 0; text-align: center; color: var(--paper); background: #2a0c12; border: 1px solid var(--crazy);
   border-radius: 12px; padding: 10px 12px; font-size: 14px;
 }
+
+/* ───────── restart vote ───────── */
+.topbar-right { display: flex; align-items: center; gap: 12px; }
+.vote-bar {
+  flex: none; margin: 0 10px 6px; padding: 8px 10px 8px 14px; border-radius: 12px;
+  background: #0f1a14; border: 1.5px solid var(--gold-d); box-shadow: 0 8px 20px rgba(0,0,0,.45);
+  display: flex; align-items: center; gap: 10px; animation: slideIn .2s ease;
+}
+.vote-text { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.vote-text strong { font-size: 13.5px; color: var(--gold); }
+.vote-text span { font-size: 12px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.vote-actions { display: flex; gap: 6px; }
+.vote-actions .mini-btn { min-height: 34px; padding: 0 12px; }
+.toast.room-toast { top: calc(110px + env(safe-area-inset-top)); }
